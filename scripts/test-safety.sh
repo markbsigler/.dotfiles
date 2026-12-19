@@ -632,6 +632,54 @@ STUB
     ' safety-linuxbrew "$FIXTURE_REPO/config/zsh/os-detection.zsh" "$platform"
 }
 
+test_brew_functions() {
+    local scenario="$1" command_name prefix="$HOME/.linuxbrew"
+    cp "$REPO_DIR/config/zsh/os-detection.zsh" "$REPO_DIR/config/zsh/aliases.zsh" "$FIXTURE_REPO/config/zsh/"
+    rm "$STUB_BIN/brew"
+    for command_name in grep cut tr; do
+        ln -s "$(command -v "$command_name")" "$STUB_BIN/$command_name"
+    done
+    # "later" installs Homebrew after the shell started, via a rename done inside Zsh
+    [[ "$scenario" == later ]] && prefix="$HOME/.linuxbrew-staged"
+    if [[ "$scenario" != missing ]]; then
+        mkdir -p "$prefix/bin"
+        cat > "$prefix/bin/brew" <<STUB
+#!/bin/sh
+if [ "\$1" = shellenv ]; then
+    printf '%s\n' 'export HOMEBREW_PREFIX="$HOME/.linuxbrew"' 'export PATH="$HOME/.linuxbrew/bin:\$PATH"'
+    exit 0
+fi
+echo "brew \$*"
+STUB
+        chmod +x "$prefix/bin/brew"
+    fi
+    local check=(run_zsh -c '
+        TEST_SCENARIO="$3"
+        uname() { if [[ "$1" == -s ]]; then print -r -- Linux; else print -r -- x86_64; fi; }
+        alias brewup="echo stale alias"
+        source "$1"
+        source "$2"
+        [[ "$(whence -w brewup)" == "brewup: function" ]]
+        [[ "$(whence -w brewinfo)" == "brewinfo: function" ]]
+        if [[ "$TEST_SCENARIO" == later ]]; then
+            zmodload zsh/files
+            mv "$HOME/.linuxbrew-staged" "$HOME/.linuxbrew"
+        fi
+        result=0
+        output=("${(@f)$(brewup 2>&1)}") || result=$?
+        if [[ "$TEST_SCENARIO" == missing ]]; then
+            [[ "$result" -ne 0 && "${output[-1]}" == *"Homebrew not found"* ]]
+        else
+            [[ "$result" -eq 0 && "${output[-1]}" == "brew doctor" ]]
+        fi
+    ' safety-brew-functions "$FIXTURE_REPO/config/zsh/os-detection.zsh" "$FIXTURE_REPO/config/zsh/aliases.zsh" "$scenario")
+    if [[ "$scenario" == later ]]; then
+        "${check[@]}"
+    else
+        assert_unchanged "$FIXTURE" "${check[@]}"
+    fi
+}
+
 test_plugin_updates() {
     local scenario="$1"
     mkdir -p "$HOME/.local/share/zsh/plugins/fixture plugin/.git"
@@ -1298,6 +1346,9 @@ linux|||
 PACKAGE_MANAGERS
 for platform in Linux Darwin; do
     run_case "linuxbrew activation: $platform without writes" test_linuxbrew_activation "$platform"
+done
+for scenario in present missing later; do
+    run_case "brewup function: Homebrew $scenario" test_brew_functions "$scenario"
 done
 for scenario in updater-dry updater-failure updater-vim-failure updater-vms-failure updater-repo-failure make-success make-failure; do
     run_case "plugin maintenance: $scenario with isolated commands" test_plugin_updates "$scenario"

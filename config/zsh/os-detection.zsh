@@ -43,14 +43,20 @@ has_flatpak() { command -v flatpak &> /dev/null; }
 
 # Homebrew on Linux (Linuxbrew) is activated by .zprofile for login shells only;
 # most Linux terminals start non-login shells, so activate it here as well.
-if is_linux && ! has_brew; then
-    for _linuxbrew_prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
-        if [[ -x "$_linuxbrew_prefix/bin/brew" ]]; then
-            eval "$("$_linuxbrew_prefix/bin/brew" shellenv)"
-            break
+# Returns non-zero when no Homebrew installation can be found.
+activate_linuxbrew() {
+    has_brew && return 0
+    local prefix
+    for prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            eval "$("$prefix/bin/brew" shellenv)"
+            return 0
         fi
     done
-    unset _linuxbrew_prefix
+    return 1
+}
+if is_linux; then
+    activate_linuxbrew || true
 fi
 
 # Debug function to show detected environment

@@ -63,8 +63,10 @@ on any supported Linux, including Ubuntu:
   call or per shell: `DOTFILES_PKG_MANAGER=brew pkg_install eza`
   (`brew`, `apt`, `dnf`, `yum` or `pacman`).
 - `make dev-setup PACKAGE_MANAGER=brew` installs the development tools with brew.
-- `brewup` and `brewinfo` aliases are available when `brew` is installed, and
-  `scripts/update-all.sh` also upgrades Homebrew packages next to apt.
+- `brewup` and `brewinfo` are shell functions on Linux. They activate Homebrew
+  on demand (so they work even if it was installed after the shell started) and
+  print install instructions when it is missing. `scripts/update-all.sh` also
+  upgrades Homebrew packages next to apt.
 
 ## 🖼️ Fonts
 

@@ -145,6 +145,15 @@ alias vimrc="$EDITOR ~/.config/zsh/"
 alias reload="reload_zshrc"
 
 # Platform-specific aliases
+# Drop stale aliases so re-sourcing can define functions of the same name
+unalias brewup brewinfo 2>/dev/null
+
+_linuxbrew_require() {
+    activate_linuxbrew && return 0
+    print -u2 "$1: Homebrew not found. Install it with: DOTFILES_INSTALL_HOMEBREW=true ~/.dotfiles/scripts/install-packages.sh"
+    return 1
+}
+
 if is_macos; then
     # macOS specific
     alias showfiles="defaults write com.apple.finder AppleShowAllFiles -bool true && killall Finder"
@@ -191,11 +200,17 @@ elif is_linux; then
         alias pacsearch="pacman -Ss"
     fi
 
-    # Homebrew on Linux, used alongside the distro package manager
-    if has_brew; then
-        alias brewup='brew update && brew upgrade && brew cleanup && brew autoremove && brew doctor'
-        alias brewinfo="brew leaves | xargs brew desc --eval-all"
-    fi
+    # Homebrew on Linux, used alongside the distro package manager. Defined as
+    # functions (not aliases) so they work when brew was installed after this
+    # shell started and can explain a missing install instead of "not found".
+    brewup() {
+        _linuxbrew_require brewup || return 1
+        brew update && brew upgrade && brew cleanup && brew autoremove && brew doctor
+    }
+    brewinfo() {
+        _linuxbrew_require brewinfo || return 1
+        brew leaves | xargs brew desc --eval-all
+    }
     
     # Snap aliases
     if has_snap; then
