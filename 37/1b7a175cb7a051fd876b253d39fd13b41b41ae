@@ -1,0 +1,29 @@
+config/zsh/aliases.zsh
+  s_509e355ed6ddf8::t_08e401e1479bde 148-156
+  s_509e355ed6ddf8::t_de088f16b39f41 203-213
+CHANGELOG.md
+  s_509e355ed6ddf8::t_252de227b077fc 18
+config/zsh/os-detection.zsh
+  s_509e355ed6ddf8::t_3ed3e891410aa0 46-53,56-59
+README.md
+  s_509e355ed6ddf8::t_d05970d80bc91d 66-69
+scripts/test-safety.sh
+  s_509e355ed6ddf8::t_0ff6be05b39eee 635-682,1350-1351
+  s_509e355ed6ddf8::t_bea9facf3c1073 1352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "371b7a175cb7a051fd876b253d39fd13b41b41ae",
+  "prompts": {},
+  "sessions": {
+    "s_509e355ed6ddf8": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e9c8f162-f95f-4df9-891c-5fe0008703dd",
+        "model": "unknown"
+      },
+      "human_author": "Mark B. Sigler <markbsigler@gmail.com>"
+    }
+  }
+}
