@@ -4,14 +4,16 @@
 set -euo pipefail
 # Font helpers (kept here; could be split into fonts.sh and sourced)
 has_nerd_font() {
-    # Detect any Nerd Font, prefer checking for Agave
-    fc-list | grep -qi "Agave Nerd Font" && return 0
-    fc-list | grep -qi "Nerd Font" && return 0
-    return 1
+    # Detect any Nerd Font; capture output first to avoid a pipefail/SIGPIPE race
+    local fonts
+    fonts=$(fc-list 2>/dev/null || true)
+    grep -qi "Nerd Font" <<<"$fonts"
 }
 
 install_nerd_font_macos() {
-    if brew list --cask 2>/dev/null | grep -q '^font-agave-nerd-font$'; then
+    local casks
+    casks=$(brew list --cask 2>/dev/null || true)
+    if grep -q '^font-agave-nerd-font$' <<<"$casks"; then
         success "Nerd Font (Agave) is already installed."
         return 0
     fi

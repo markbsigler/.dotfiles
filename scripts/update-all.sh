@@ -440,7 +440,9 @@ update_dotfiles() {
     if [[ -d "$DOTFILES_DIR/.git" ]]; then
         info "Checking dotfiles repository..."
         
-        if git -C "$DOTFILES_DIR" remote | grep -q origin; then
+        local remotes
+        remotes=$(git -C "$DOTFILES_DIR" remote 2>/dev/null || true)
+        if grep -q origin <<<"$remotes"; then
             if [[ "$DRY_RUN" == false ]]; then
                 info "Pulling latest changes..."
                 if git -C "$DOTFILES_DIR" pull; then
