@@ -1,0 +1,19 @@
+config/git/gitconfig
+  s_509e355ed6ddf8::t_d3b87bbbf72162 153-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89b989e9a6e25c3ef530c99169339545a755f1d2",
+  "prompts": {},
+  "sessions": {
+    "s_509e355ed6ddf8": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e9c8f162-f95f-4df9-891c-5fe0008703dd",
+        "model": "unknown"
+      },
+      "human_author": "Mark B. Sigler <markbsigler@gmail.com>"
+    }
+  }
+}
