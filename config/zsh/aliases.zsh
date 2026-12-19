@@ -190,6 +190,12 @@ elif is_linux; then
         alias pacinstall="sudo pacman -S"
         alias pacsearch="pacman -Ss"
     fi
+
+    # Homebrew on Linux, used alongside the distro package manager
+    if has_brew; then
+        alias brewup='brew update && brew upgrade && brew cleanup && brew autoremove && brew doctor'
+        alias brewinfo="brew leaves | xargs brew desc --eval-all"
+    fi
     
     # Snap aliases
     if has_snap; then

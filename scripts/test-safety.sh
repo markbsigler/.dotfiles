@@ -575,6 +575,63 @@ test_plugins() {
     ' safety-plugins "$FIXTURE_REPO/config/zsh/plugins.zsh" "$expected" "$platform"
 }
 
+test_package_manager() {
+    local platform="$1" available="$2" preference="$3" expected_manager="$4" expected_command="$5"
+    cp "$REPO_DIR/config/zsh/package-manager.zsh" "$FIXTURE_REPO/config/zsh/package-manager.zsh"
+    assert_unchanged "$FIXTURE" run_zsh -c '
+        set -eu
+        TEST_PLATFORM="$2" AVAILABLE=" $3 "
+        is_macos() { [[ "$TEST_PLATFORM" == macos ]]; }
+        is_linux() { [[ "$TEST_PLATFORM" == linux ]]; }
+        has_brew() { [[ "$AVAILABLE" == *" brew "* ]]; }
+        has_apt() { [[ "$AVAILABLE" == *" apt "* ]]; }
+        has_dnf() { [[ "$AVAILABLE" == *" dnf "* ]]; }
+        has_yum() { [[ "$AVAILABLE" == *" yum "* ]]; }
+        has_pacman() { [[ "$AVAILABLE" == *" pacman "* ]]; }
+        brew() { print -r -- "brew $*"; }
+        sudo() { print -r -- "sudo $*"; }
+        [[ -z "$4" ]] || export DOTFILES_PKG_MANAGER="$4"
+        source "$1"
+        if [[ -z "$5" ]]; then
+            ! pkg_manager 2>/dev/null
+            ! pkg_install foo bar 2>/dev/null
+        else
+            [[ "$(pkg_manager 2>/dev/null)" == "$5" ]]
+            output=("${(@f)$(pkg_install foo bar 2>/dev/null)}")
+            [[ "${output[-1]}" == "$6" ]]
+        fi
+    ' safety-package-manager "$FIXTURE_REPO/config/zsh/package-manager.zsh" \
+        "$platform" "$available" "$preference" "$expected_manager" "$expected_command"
+}
+
+test_linuxbrew_activation() {
+    local platform="$1" command_name
+    cp "$REPO_DIR/config/zsh/os-detection.zsh" "$FIXTURE_REPO/config/zsh/os-detection.zsh"
+    rm "$STUB_BIN/brew"
+    for command_name in grep cut tr; do
+        ln -s "$(command -v "$command_name")" "$STUB_BIN/$command_name"
+    done
+    mkdir -p "$HOME/.linuxbrew/bin"
+    cat > "$HOME/.linuxbrew/bin/brew" <<STUB
+#!/bin/sh
+printf '%s\n' 'export HOMEBREW_PREFIX="$HOME/.linuxbrew"' 'export PATH="$HOME/.linuxbrew/bin:\$PATH"'
+STUB
+    chmod +x "$HOME/.linuxbrew/bin/brew"
+    assert_unchanged "$FIXTURE" run_zsh -c '
+        set -eu
+        TEST_PLATFORM="$2"
+        uname() { if [[ "$1" == -s ]]; then print -r -- "$TEST_PLATFORM"; else print -r -- x86_64; fi; }
+        ! command -v brew >/dev/null
+        source "$1"
+        if [[ "$TEST_PLATFORM" == Linux ]]; then
+            has_brew
+            [[ -d /home/linuxbrew/.linuxbrew || "$HOMEBREW_PREFIX" == "$HOME/.linuxbrew" ]]
+        else
+            ! has_brew
+        fi
+    ' safety-linuxbrew "$FIXTURE_REPO/config/zsh/os-detection.zsh" "$platform"
+}
+
 test_plugin_updates() {
     local scenario="$1"
     mkdir -p "$HOME/.local/share/zsh/plugins/fixture plugin/.git"
@@ -1223,6 +1280,24 @@ for platform in macos linux; do
     for scenario in missing empty fallback standard; do
         run_case "plugins: $platform $scenario without network or writes" test_plugins "$scenario" "$platform"
     done
+done
+while IFS='|' read -r platform available preference expected_manager expected_command; do
+    run_case "pkg helpers: $platform [$available] prefer [$preference] -> ${expected_manager:-error}" \
+        test_package_manager "$platform" "$available" "$preference" "$expected_manager" "$expected_command"
+done <<'PACKAGE_MANAGERS'
+macos|brew||brew|brew install foo bar
+macos|||
+linux|apt brew||apt|sudo apt install -y foo bar
+linux|apt brew|brew|brew|brew install foo bar
+linux|apt brew|apt|apt|sudo apt install -y foo bar
+linux|dnf brew||dnf|sudo dnf install -y foo bar
+linux|brew||brew|brew install foo bar
+linux|apt|brew||
+linux|apt|snap||
+linux|||
+PACKAGE_MANAGERS
+for platform in Linux Darwin; do
+    run_case "linuxbrew activation: $platform without writes" test_linuxbrew_activation "$platform"
 done
 for scenario in updater-dry updater-failure updater-vim-failure updater-vms-failure updater-repo-failure make-success make-failure; do
     run_case "plugin maintenance: $scenario with isolated commands" test_plugin_updates "$scenario"

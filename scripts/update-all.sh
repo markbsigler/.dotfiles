@@ -50,7 +50,7 @@ OPTIONS:
 
 WHAT GETS UPDATED:
     System:
-      - Homebrew (macOS)
+      - Homebrew (macOS, and Linux when installed)
       - APT (Ubuntu/Debian)
       - DNF (Fedora/RHEL)
       - Pacman (Arch Linux)
@@ -125,6 +125,48 @@ detect_os() {
     esac
 }
 
+# Update Homebrew packages (macOS, and Linux when Homebrew is installed)
+update_homebrew() {
+    info "Updating Homebrew..."
+    if [[ "$DRY_RUN" == false ]]; then
+        brew update
+    else
+        info "DRY RUN: Would run 'brew update'"
+    fi
+
+    info "Upgrading Homebrew packages..."
+    if [[ "$DRY_RUN" == false ]]; then
+        brew upgrade
+        success "Homebrew packages upgraded"
+    else
+        brew outdated
+        info "DRY RUN: Would run 'brew upgrade'"
+    fi
+
+    info "Cleaning up Homebrew..."
+    if [[ "$DRY_RUN" == false ]]; then
+        brew cleanup
+    else
+        info "DRY RUN: Would run 'brew cleanup'"
+    fi
+
+    success "Homebrew update complete"
+}
+
+# Succeed when Homebrew is usable on Linux, activating an existing installation
+# that is not on PATH (this script may run from a non-login shell)
+activate_linuxbrew() {
+    local prefix
+    command_exists brew && return 0
+    for prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            eval "$("$prefix/bin/brew" shellenv)"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Update system packages
 update_system() {
     if [[ "$SKIP_SYSTEM" == true ]]; then
@@ -139,30 +181,7 @@ update_system() {
     case "$os" in
         macos)
             if command_exists brew; then
-                info "Updating Homebrew..."
-                if [[ "$DRY_RUN" == false ]]; then
-                    brew update
-                else
-                    info "DRY RUN: Would run 'brew update'"
-                fi
-                
-                info "Upgrading Homebrew packages..."
-                if [[ "$DRY_RUN" == false ]]; then
-                    brew upgrade
-                    success "Homebrew packages upgraded"
-                else
-                    brew outdated
-                    info "DRY RUN: Would run 'brew upgrade'"
-                fi
-                
-                info "Cleaning up Homebrew..."
-                if [[ "$DRY_RUN" == false ]]; then
-                    brew cleanup
-                else
-                    info "DRY RUN: Would run 'brew cleanup'"
-                fi
-                
-                success "Homebrew update complete"
+                update_homebrew
             else
                 warning "Homebrew not found"
             fi
@@ -234,6 +253,10 @@ update_system() {
                         warning "Unknown Linux distro: $distro"
                         ;;
                 esac
+            fi
+
+            if activate_linuxbrew; then
+                update_homebrew
             fi
             ;;
         *)

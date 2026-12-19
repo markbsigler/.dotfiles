@@ -49,6 +49,18 @@ install_nerd_font_windows() {
     warning "Please manually install a Nerd Font (e.g., Agave Nerd Font) from https://www.nerdfonts.com/font-downloads and set it in your terminal preferences."
 }
 
+# Print the path of an existing Homebrew-on-Linux brew executable
+linuxbrew_bin() {
+    local prefix
+    for prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            printf '%s\n' "$prefix/bin/brew"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Colors for output
 readonly RED='\033[0;31m'
 readonly GREEN='\033[0;32m'
@@ -281,6 +293,8 @@ install_packages_ubuntu() {
         "ca-certificates"
         "gnupg"
         "lsb-release"
+        "procps"
+        "file"
     )
     
     # Development tools
@@ -434,6 +448,8 @@ install_packages_fedora() {
         "gcc"
         "gcc-c++"
         "make"
+        "procps-ng"
+        "file"
         "python3"
         "python3-pip"
         "nodejs"
@@ -474,6 +490,8 @@ install_packages_arch() {
         "neovim"
         "zsh"
         "base-devel"
+        "procps-ng"
+        "file"
         "python"
         "python-pip"
         "nodejs"
@@ -500,6 +518,47 @@ install_packages_arch() {
     sudo pacman -Syu --needed "${packages[@]}"
     
     success "Arch Linux package installation completed!"
+}
+
+# Homebrew complements the distro package manager on Linux. An existing
+# installation is always activated; a new one is installed only when
+# DOTFILES_INSTALL_HOMEBREW=true.
+setup_homebrew_linux() {
+    local brew_bin installer
+
+    if command_exists brew; then
+        success "Homebrew is available: $(command -v brew)"
+        return 0
+    fi
+
+    if ! brew_bin=$(linuxbrew_bin); then
+        if [[ "${DOTFILES_INSTALL_HOMEBREW:-false}" != "true" ]]; then
+            info "Homebrew for Linux not installed (set DOTFILES_INSTALL_HOMEBREW=true to install it)"
+            return 0
+        fi
+        case "$(detect_arch)" in
+            amd64|arm64) ;;
+            *)
+                warning "Homebrew does not support architecture $(detect_arch); skipping"
+                return 0
+                ;;
+        esac
+
+        info "Installing Homebrew for Linux..."
+        installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) || {
+            error "Failed to download the Homebrew installer"
+            return 1
+        }
+        NONINTERACTIVE=1 /bin/bash -c "$installer"
+        brew_bin=$(linuxbrew_bin) || {
+            error "Homebrew installation did not provide a brew executable"
+            return 1
+        }
+    fi
+
+    # Make brew available to the rest of this script and its child processes
+    eval "$("$brew_bin" shellenv)"
+    success "Homebrew is available: $brew_bin"
 }
 
 # Version manager installation
@@ -615,6 +674,7 @@ main() {
                     install_packages_ubuntu
                     ;;
             esac
+            setup_homebrew_linux
             ;;
         windows)
             install_nerd_font_windows
@@ -662,6 +722,13 @@ INSTALLED PACKAGES:
     Languages:      Python, Node.js, Go, Rust, Ruby, Java
     Version Mgrs:   nvm, pyenv, rbenv, rustup
     Optional:       Docker, tmux, screen
+
+ENVIRONMENT:
+    DOTFILES_INSTALL_OPTIONALS=true  Install optional packages (macOS)
+    DOTFILES_INSTALL_DOCKER=true     Install Docker (Ubuntu)
+    DOTFILES_INSTALL_HOMEBREW=true   Install Homebrew on Linux, next to the
+                                     distro package manager (apt, dnf, pacman).
+                                     An existing Homebrew is always activated.
 
 EOF
 }

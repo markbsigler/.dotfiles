@@ -45,6 +45,27 @@ without reinstalling. Shell startup does not download missing Zsh plugins.
 - Ubuntu/Debian, Fedora/CentOS, Arch/Manjaro
 - Architectures: amd64, arm64
 
+### Homebrew on Linux
+
+Homebrew (Linuxbrew) works next to the distro package manager (apt, dnf, pacman)
+on any supported Linux, including Ubuntu:
+
+- Install it once (the official installer needs network access) by setting
+  `DOTFILES_INSTALL_HOMEBREW=true` for `make install` or
+  `scripts/install-packages.sh`, which also run the regular package install, or
+  follow <https://brew.sh> yourself. An existing install in
+  `/home/linuxbrew/.linuxbrew` or `~/.linuxbrew` is activated automatically,
+  including in non-login shells.
+- Homebrew's bin directory comes first in `PATH`, so a brew formula shadows the
+  same tool from apt.
+- `pkg_install`, `pkg_search`, `pkg_update` and `pkg_cleanup` use the distro
+  manager by default and Homebrew when no distro manager exists. Pick one per
+  call or per shell: `DOTFILES_PKG_MANAGER=brew pkg_install eza`
+  (`brew`, `apt`, `dnf`, `yum` or `pacman`).
+- `make dev-setup PACKAGE_MANAGER=brew` installs the development tools with brew.
+- `brewup` and `brewinfo` aliases are available when `brew` is installed, and
+  `scripts/update-all.sh` also upgrades Homebrew packages next to apt.
+
 ## 🖼️ Fonts
 
 Use a Nerd Font for icons. Default: Agave Nerd Font.

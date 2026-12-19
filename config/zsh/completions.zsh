@@ -26,8 +26,11 @@ if [[ "$OSTYPE" == linux* ]]; then
     [[ -d "/usr/local/share/zsh/site-functions" ]] && \
         fpath=("/usr/local/share/zsh/site-functions" $fpath)
     # Linuxbrew (if installed)
-    [[ -d "/home/linuxbrew/.linuxbrew/share/zsh/site-functions" ]] && \
-        fpath=("/home/linuxbrew/.linuxbrew/share/zsh/site-functions" $fpath)
+    for _linuxbrew_prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        [[ -d "$_linuxbrew_prefix/share/zsh/site-functions" ]] && \
+            fpath=("$_linuxbrew_prefix/share/zsh/site-functions" $fpath)
+    done
+    unset _linuxbrew_prefix
 fi
 
 # User-local completions (highest priority)
