@@ -392,6 +392,23 @@ sudo apt install -y build-essential curl git zsh
 cd ~/.dotfiles && ./scripts/install-packages.sh
 ```
 
+#### Issue: Using Homebrew on Linux next to apt
+
+**Solution:**
+```bash
+# Install Homebrew prerequisites, then Homebrew (opt-in; runs the official installer
+# plus the regular package install)
+sudo apt install -y build-essential procps curl file git
+DOTFILES_INSTALL_HOMEBREW=true ~/.dotfiles/scripts/install-packages.sh
+
+# Open a new shell, then verify
+brew --version
+echo "$PATH" | tr ':' '\n' | head -3   # linuxbrew bin should be first
+```
+
+Use apt and brew per command (`sudo apt install …` / `brew install …`) or let
+`pkg_install` choose: `DOTFILES_PKG_MANAGER=brew pkg_install <package>`.
+
 #### Issue: Snap/Flatpak not in PATH
 
 **Solution:**

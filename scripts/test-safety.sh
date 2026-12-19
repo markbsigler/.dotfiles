@@ -207,6 +207,18 @@ test_installer_dry_run_option() {
     assert_unchanged "$FIXTURE" run_script "$FIXTURE_REPO/install.sh" --dry-run "$1"
 }
 
+test_installer_test_only() {
+    local option="$1" result=0
+    populate_home
+    printf '#!/bin/sh\nprintf "suite invoked\\n"\nexit %s\n' "$2" > "$FIXTURE_REPO/scripts/test-dotfiles.sh"
+    tree_snapshot "$FIXTURE" > "$CASE_DIR/before"
+    run_script "$FIXTURE_REPO/install.sh" "$option" > "$CASE_DIR/test-output" || result=$?
+    [[ "$result" -eq "$2" ]] || fail "Installer did not propagate test exit $2"
+    grep -Fx 'suite invoked' "$CASE_DIR/test-output" >/dev/null || fail 'Installer did not run the suite'
+    tree_snapshot "$FIXTURE" > "$CASE_DIR/after"
+    assert_snapshots_equal "$CASE_DIR/before" "$CASE_DIR/after" 'test-only installer'
+}
+
 test_update_entrypoint() {
     local scenario="$1" link source target relative old_target index=0 backup
     local links=(
@@ -500,7 +512,7 @@ test_zshenv() {
                 ;;
             *) exit 99 ;;
         esac
-        expected_zdotdir="${ZDOTDIR:-$expected_config/zsh}"
+        expected_zdotdir="${ZDOTDIR:-$HOME/.config/zsh}"
         export ZPROFILE_LOADED=1 ZSHRC_LOADED=1
         source "$1"
         [[ "$ZDOTDIR" == "$expected_zdotdir" ]]
@@ -509,6 +521,25 @@ test_zshenv() {
         [[ "$HISTFILE" == "$expected_data/zsh/history" ]]
         [[ -z "${ZPROFILE_LOADED+x}" && -z "${ZSHRC_LOADED+x}" ]]
     ' safety-zshenv "$FIXTURE_REPO/config/zsh/.zshenv" "$1"
+}
+
+test_shell_functions() {
+    mkdir -p "$HOME/bookmark target"
+    printf 'sample:%s\n' "$HOME/bookmark target" > "$HOME/.bookmarks"
+    printf '%s\n' '[[ -n "$ZSHRC_LOADED" ]] && return' 'ZSHRC_LOADED=1' 'RELOAD_COUNT=$((RELOAD_COUNT + 1))' > "$HOME/.zshrc"
+    run_zsh -c '
+        PATH=/usr/bin:/bin
+        source "$1"
+        original_path="$PATH"
+        clean_bookmarks >/dev/null
+        [[ "$PATH" == "$original_path" ]] || exit 1
+        (( $+functions[go] == 0 && $+functions[bookmark_go] == 1 )) || exit 1
+        bookmark_go sample || exit 1
+        [[ "$PWD" == "$HOME/bookmark target" ]] || exit 1
+        ZSHRC_LOADED=1 RELOAD_COUNT=0
+        reload_zshrc >/dev/null
+        [[ "$RELOAD_COUNT" == 1 ]]
+    ' shell-functions "$REPO_DIR/config/zsh/functions.zsh"
 }
 
 test_plugins() {
@@ -544,6 +575,111 @@ test_plugins() {
     ' safety-plugins "$FIXTURE_REPO/config/zsh/plugins.zsh" "$expected" "$platform"
 }
 
+test_package_manager() {
+    local platform="$1" available="$2" preference="$3" expected_manager="$4" expected_command="$5"
+    cp "$REPO_DIR/config/zsh/package-manager.zsh" "$FIXTURE_REPO/config/zsh/package-manager.zsh"
+    assert_unchanged "$FIXTURE" run_zsh -c '
+        set -eu
+        TEST_PLATFORM="$2" AVAILABLE=" $3 "
+        is_macos() { [[ "$TEST_PLATFORM" == macos ]]; }
+        is_linux() { [[ "$TEST_PLATFORM" == linux ]]; }
+        has_brew() { [[ "$AVAILABLE" == *" brew "* ]]; }
+        has_apt() { [[ "$AVAILABLE" == *" apt "* ]]; }
+        has_dnf() { [[ "$AVAILABLE" == *" dnf "* ]]; }
+        has_yum() { [[ "$AVAILABLE" == *" yum "* ]]; }
+        has_pacman() { [[ "$AVAILABLE" == *" pacman "* ]]; }
+        brew() { print -r -- "brew $*"; }
+        sudo() { print -r -- "sudo $*"; }
+        [[ -z "$4" ]] || export DOTFILES_PKG_MANAGER="$4"
+        source "$1"
+        if [[ -z "$5" ]]; then
+            ! pkg_manager 2>/dev/null
+            ! pkg_install foo bar 2>/dev/null
+        else
+            [[ "$(pkg_manager 2>/dev/null)" == "$5" ]]
+            output=("${(@f)$(pkg_install foo bar 2>/dev/null)}")
+            [[ "${output[-1]}" == "$6" ]]
+        fi
+    ' safety-package-manager "$FIXTURE_REPO/config/zsh/package-manager.zsh" \
+        "$platform" "$available" "$preference" "$expected_manager" "$expected_command"
+}
+
+test_linuxbrew_activation() {
+    local platform="$1" command_name
+    cp "$REPO_DIR/config/zsh/os-detection.zsh" "$FIXTURE_REPO/config/zsh/os-detection.zsh"
+    rm "$STUB_BIN/brew"
+    for command_name in grep cut tr; do
+        ln -s "$(command -v "$command_name")" "$STUB_BIN/$command_name"
+    done
+    mkdir -p "$HOME/.linuxbrew/bin"
+    cat > "$HOME/.linuxbrew/bin/brew" <<STUB
+#!/bin/sh
+printf '%s\n' 'export HOMEBREW_PREFIX="$HOME/.linuxbrew"' 'export PATH="$HOME/.linuxbrew/bin:\$PATH"'
+STUB
+    chmod +x "$HOME/.linuxbrew/bin/brew"
+    assert_unchanged "$FIXTURE" run_zsh -c '
+        set -eu
+        TEST_PLATFORM="$2"
+        uname() { if [[ "$1" == -s ]]; then print -r -- "$TEST_PLATFORM"; else print -r -- x86_64; fi; }
+        ! command -v brew >/dev/null
+        source "$1"
+        if [[ "$TEST_PLATFORM" == Linux ]]; then
+            has_brew
+            [[ -d /home/linuxbrew/.linuxbrew || "$HOMEBREW_PREFIX" == "$HOME/.linuxbrew" ]]
+        else
+            ! has_brew
+        fi
+    ' safety-linuxbrew "$FIXTURE_REPO/config/zsh/os-detection.zsh" "$platform"
+}
+
+test_brew_functions() {
+    local scenario="$1" command_name prefix="$HOME/.linuxbrew"
+    cp "$REPO_DIR/config/zsh/os-detection.zsh" "$REPO_DIR/config/zsh/aliases.zsh" "$FIXTURE_REPO/config/zsh/"
+    rm "$STUB_BIN/brew"
+    for command_name in grep cut tr; do
+        ln -s "$(command -v "$command_name")" "$STUB_BIN/$command_name"
+    done
+    # "later" installs Homebrew after the shell started, via a rename done inside Zsh
+    [[ "$scenario" == later ]] && prefix="$HOME/.linuxbrew-staged"
+    if [[ "$scenario" != missing ]]; then
+        mkdir -p "$prefix/bin"
+        cat > "$prefix/bin/brew" <<STUB
+#!/bin/sh
+if [ "\$1" = shellenv ]; then
+    printf '%s\n' 'export HOMEBREW_PREFIX="$HOME/.linuxbrew"' 'export PATH="$HOME/.linuxbrew/bin:\$PATH"'
+    exit 0
+fi
+echo "brew \$*"
+STUB
+        chmod +x "$prefix/bin/brew"
+    fi
+    local check=(run_zsh -c '
+        TEST_SCENARIO="$3"
+        uname() { if [[ "$1" == -s ]]; then print -r -- Linux; else print -r -- x86_64; fi; }
+        alias brewup="echo stale alias"
+        source "$1"
+        source "$2"
+        [[ "$(whence -w brewup)" == "brewup: function" ]]
+        [[ "$(whence -w brewinfo)" == "brewinfo: function" ]]
+        if [[ "$TEST_SCENARIO" == later ]]; then
+            zmodload zsh/files
+            mv "$HOME/.linuxbrew-staged" "$HOME/.linuxbrew"
+        fi
+        result=0
+        output=("${(@f)$(brewup 2>&1)}") || result=$?
+        if [[ "$TEST_SCENARIO" == missing ]]; then
+            [[ "$result" -ne 0 && "${output[-1]}" == *"Homebrew not found"* ]]
+        else
+            [[ "$result" -eq 0 && "${output[-1]}" == "brew doctor" ]]
+        fi
+    ' safety-brew-functions "$FIXTURE_REPO/config/zsh/os-detection.zsh" "$FIXTURE_REPO/config/zsh/aliases.zsh" "$scenario")
+    if [[ "$scenario" == later ]]; then
+        "${check[@]}"
+    else
+        assert_unchanged "$FIXTURE" "${check[@]}"
+    fi
+}
+
 test_plugin_updates() {
     local scenario="$1"
     mkdir -p "$HOME/.local/share/zsh/plugins/fixture plugin/.git"
@@ -555,6 +691,28 @@ test_plugin_updates() {
         updater-failure)
             printf '#!/bin/sh\nexit 19\n' > "$STUB_BIN/git"
             expect_failure run_script "$FIXTURE_REPO/scripts/update-all.sh" --skip-system --skip-vim --skip-vms
+            ;;
+        updater-vim-failure|updater-vms-failure|updater-repo-failure)
+            local output result=0
+            case "$scenario" in
+                updater-vim-failure)
+                    mkdir -p "$HOME/.config/nvim"
+                    : > "$HOME/.config/nvim/init.vim"
+                    printf '#!/bin/sh\nexit 19\n' > "$STUB_BIN/nvim"
+                    output=$(run_script "$FIXTURE_REPO/scripts/update-all.sh" --skip-system --skip-plugins --skip-vms) || result=$?
+                    ;;
+                updater-vms-failure)
+                    mkdir -p "$HOME/.nvm"
+                    printf '#!/bin/sh\nexit 19\n' > "$STUB_BIN/git"
+                    output=$(run_script "$FIXTURE_REPO/scripts/update-all.sh" --skip-system --skip-plugins --skip-vim) || result=$?
+                    ;;
+                updater-repo-failure)
+                    mkdir -p "$HOME/.dotfiles/.git"
+                    printf '#!/bin/sh\nif [ "$3" = remote ]; then echo origin; exit 0; fi\nexit 19\n' > "$STUB_BIN/git"
+                    output=$(run_script "$FIXTURE_REPO/scripts/update-all.sh" --skip-system --skip-plugins --skip-vim --skip-vms) || result=$?
+                    ;;
+            esac
+            [[ "$result" -ne 0 && "$output" != *'All updates finished'* ]] || fail "$scenario masked an update failure"
             ;;
         make-success|make-failure)
             local git_result=0 result=0
@@ -1134,6 +1292,10 @@ done
 for option in --skip-packages -s --test -t; do
     run_case "installer dry-run accepts $option without execution" test_installer_dry_run_option "$option"
 done
+for option in --test -t; do
+    run_case "installer $option runs only tests" test_installer_test_only "$option" 0
+    run_case "installer $option propagates test failure" test_installer_test_only "$option" 37
+done
 for scenario in empty real-file real-directory current stale dangling mixed; do
     run_case "installer --update: $scenario destinations" test_update_entrypoint "$scenario"
 done
@@ -1161,12 +1323,34 @@ run_case 'update preserves real directory' test_update_preserves_directory
 for scenario in default explicit xdg; do
     run_case "zshenv preserves $scenario paths without writes" test_zshenv "$scenario"
 done
+run_case 'bookmark and reload functions preserve PATH and run' test_shell_functions
 for platform in macos linux; do
     for scenario in missing empty fallback standard; do
         run_case "plugins: $platform $scenario without network or writes" test_plugins "$scenario" "$platform"
     done
 done
-for scenario in updater-dry updater-failure make-success make-failure; do
+while IFS='|' read -r platform available preference expected_manager expected_command; do
+    run_case "pkg helpers: $platform [$available] prefer [$preference] -> ${expected_manager:-error}" \
+        test_package_manager "$platform" "$available" "$preference" "$expected_manager" "$expected_command"
+done <<'PACKAGE_MANAGERS'
+macos|brew||brew|brew install foo bar
+macos|||
+linux|apt brew||apt|sudo apt install -y foo bar
+linux|apt brew|brew|brew|brew install foo bar
+linux|apt brew|apt|apt|sudo apt install -y foo bar
+linux|dnf brew||dnf|sudo dnf install -y foo bar
+linux|brew||brew|brew install foo bar
+linux|apt|brew||
+linux|apt|snap||
+linux|||
+PACKAGE_MANAGERS
+for platform in Linux Darwin; do
+    run_case "linuxbrew activation: $platform without writes" test_linuxbrew_activation "$platform"
+done
+for scenario in present missing later; do
+    run_case "brewup function: Homebrew $scenario" test_brew_functions "$scenario"
+done
+for scenario in updater-dry updater-failure updater-vim-failure updater-vms-failure updater-repo-failure make-success make-failure; do
     run_case "plugin maintenance: $scenario with isolated commands" test_plugin_updates "$scenario"
 done
 while IFS='|' read -r target command_name argument; do

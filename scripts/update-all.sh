@@ -50,7 +50,7 @@ OPTIONS:
 
 WHAT GETS UPDATED:
     System:
-      - Homebrew (macOS)
+      - Homebrew (macOS, and Linux when installed)
       - APT (Ubuntu/Debian)
       - DNF (Fedora/RHEL)
       - Pacman (Arch Linux)
@@ -125,6 +125,48 @@ detect_os() {
     esac
 }
 
+# Update Homebrew packages (macOS, and Linux when Homebrew is installed)
+update_homebrew() {
+    info "Updating Homebrew..."
+    if [[ "$DRY_RUN" == false ]]; then
+        brew update
+    else
+        info "DRY RUN: Would run 'brew update'"
+    fi
+
+    info "Upgrading Homebrew packages..."
+    if [[ "$DRY_RUN" == false ]]; then
+        brew upgrade
+        success "Homebrew packages upgraded"
+    else
+        brew outdated
+        info "DRY RUN: Would run 'brew upgrade'"
+    fi
+
+    info "Cleaning up Homebrew..."
+    if [[ "$DRY_RUN" == false ]]; then
+        brew cleanup
+    else
+        info "DRY RUN: Would run 'brew cleanup'"
+    fi
+
+    success "Homebrew update complete"
+}
+
+# Succeed when Homebrew is usable on Linux, activating an existing installation
+# that is not on PATH (this script may run from a non-login shell)
+activate_linuxbrew() {
+    local prefix
+    command_exists brew && return 0
+    for prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            eval "$("$prefix/bin/brew" shellenv)"
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Update system packages
 update_system() {
     if [[ "$SKIP_SYSTEM" == true ]]; then
@@ -139,30 +181,7 @@ update_system() {
     case "$os" in
         macos)
             if command_exists brew; then
-                info "Updating Homebrew..."
-                if [[ "$DRY_RUN" == false ]]; then
-                    brew update
-                else
-                    info "DRY RUN: Would run 'brew update'"
-                fi
-                
-                info "Upgrading Homebrew packages..."
-                if [[ "$DRY_RUN" == false ]]; then
-                    brew upgrade
-                    success "Homebrew packages upgraded"
-                else
-                    brew outdated
-                    info "DRY RUN: Would run 'brew upgrade'"
-                fi
-                
-                info "Cleaning up Homebrew..."
-                if [[ "$DRY_RUN" == false ]]; then
-                    brew cleanup
-                else
-                    info "DRY RUN: Would run 'brew cleanup'"
-                fi
-                
-                success "Homebrew update complete"
+                update_homebrew
             else
                 warning "Homebrew not found"
             fi
@@ -235,6 +254,10 @@ update_system() {
                         ;;
                 esac
             fi
+
+            if activate_linuxbrew; then
+                update_homebrew
+            fi
             ;;
         *)
             warning "Unknown OS: $os"
@@ -304,7 +327,10 @@ update_vim_plugins() {
     if command_exists nvim && [[ -f "$HOME/.config/nvim/init.vim" ]]; then
         info "Updating Neovim plugins..."
         if [[ "$DRY_RUN" == false ]]; then
-            nvim +PlugUpdate +qall 2>/dev/null || warning "Neovim plugin update failed"
+            if ! nvim +PlugUpdate +qall 2>/dev/null; then
+                warning "Neovim plugin update failed"
+                return 1
+            fi
             success "Neovim plugins updated"
         else
             info "DRY RUN: Would run 'nvim +PlugUpdate +qall'"
@@ -312,7 +338,10 @@ update_vim_plugins() {
     elif command_exists vim && [[ -f "$HOME/.vimrc" ]]; then
         info "Updating Vim plugins..."
         if [[ "$DRY_RUN" == false ]]; then
-            vim +PlugUpdate +qall 2>/dev/null || warning "Vim plugin update failed"
+            if ! vim +PlugUpdate +qall 2>/dev/null; then
+                warning "Vim plugin update failed"
+                return 1
+            fi
             success "Vim plugins updated"
         else
             info "DRY RUN: Would run 'vim +PlugUpdate +qall'"
@@ -331,6 +360,7 @@ update_version_managers() {
     fi
     
     section "Version Managers Update"
+    local failed=0
     
     # Update NVM
     if [[ -d "$HOME/.nvm" ]]; then
@@ -340,6 +370,7 @@ update_version_managers() {
                 success "NVM updated"
             else
                 warning "NVM update failed"
+                failed=1
             fi
         else
             info "DRY RUN: Would update NVM"
@@ -354,6 +385,7 @@ update_version_managers() {
                 success "pyenv updated"
             else
                 warning "pyenv update failed"
+                failed=1
             fi
         else
             info "DRY RUN: Would update pyenv"
@@ -368,12 +400,14 @@ update_version_managers() {
                 success "rbenv updated"
             else
                 warning "rbenv update failed"
+                failed=1
             fi
             if [[ -d "$HOME/.rbenv/plugins/ruby-build" ]]; then
                 if (cd "$HOME/.rbenv/plugins/ruby-build" && git pull --quiet); then
                     success "ruby-build updated"
                 else
                     warning "ruby-build update failed"
+                    failed=1
                 fi
             fi
         else
@@ -387,12 +421,16 @@ update_version_managers() {
         if [[ "$DRY_RUN" == false ]]; then
             if rustup update; then
                 success "Rust updated"
+            else
+                warning "Rust update failed"
+                failed=1
             fi
         else
             info "DRY RUN: Would run 'rustup update'"
         fi
     fi
     echo
+    return "$failed"
 }
 
 # Update dotfiles repository
@@ -402,13 +440,16 @@ update_dotfiles() {
     if [[ -d "$DOTFILES_DIR/.git" ]]; then
         info "Checking dotfiles repository..."
         
-        if git -C "$DOTFILES_DIR" remote | grep -q origin; then
+        local remotes
+        remotes=$(git -C "$DOTFILES_DIR" remote 2>/dev/null || true)
+        if grep -q origin <<<"$remotes"; then
             if [[ "$DRY_RUN" == false ]]; then
                 info "Pulling latest changes..."
                 if git -C "$DOTFILES_DIR" pull; then
                     success "Dotfiles updated"
                 else
                     warning "Dotfiles update failed"
+                    return 1
                 fi
             else
                 info "DRY RUN: Would run 'git pull' in $DOTFILES_DIR"
@@ -437,11 +478,16 @@ main() {
     fi
     echo
     
-    update_system
-    update_zsh_plugins
-    update_vim_plugins
-    update_version_managers
-    update_dotfiles
+    local failed=0
+    update_system || failed=1
+    update_zsh_plugins || failed=1
+    update_vim_plugins || failed=1
+    update_version_managers || failed=1
+    update_dotfiles || failed=1
+    if [[ "$failed" -ne 0 ]]; then
+        error "One or more updates failed"
+        return 1
+    fi
     
     section "Update Complete!"
     success "All updates finished"
@@ -452,6 +498,4 @@ main() {
 
 # Run main function
 main
-
-exit 0
 

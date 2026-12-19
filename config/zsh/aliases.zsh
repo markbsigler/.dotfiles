@@ -49,12 +49,8 @@ elif command -v batcat &> /dev/null; then
     alias ccat="batcat --style=plain"
 fi
 
-# Better find
-if command -v fd &> /dev/null; then
-    alias find="fd"
-elif command -v fdfind &> /dev/null; then
-    # Ubuntu package name
-    alias find="fdfind"
+# fd may be installed as fdfind on Debian/Ubuntu
+if ! command -v fd &> /dev/null && command -v fdfind &> /dev/null; then
     alias fd="fdfind"
 fi
 
@@ -63,15 +59,7 @@ if command -v dust &> /dev/null; then
     alias du="dust"
 fi
 
-# Better grep
-if command -v rg &> /dev/null; then
-    alias grep="rg"
-    alias rgrep="rg"
-else
-    alias grep="grep --color=auto"
-    alias fgrep="fgrep --color=auto"
-    alias egrep="egrep --color=auto"
-fi
+# Leave grep's options and exit status intact for shell helpers.
 
 # Common commands
 alias h="history"
@@ -154,9 +142,18 @@ alias yaml2json="python3 -c 'import sys, yaml, json; json.dump(yaml.safe_load(sy
 
 # Quick file editing
 alias vimrc="$EDITOR ~/.config/zsh/"
-alias reload="source ~/.zshrc && echo 'Zsh reloaded'"
+alias reload="reload_zshrc"
 
 # Platform-specific aliases
+# Drop stale aliases so re-sourcing can define functions of the same name
+unalias brewup brewinfo 2>/dev/null
+
+_linuxbrew_require() {
+    activate_linuxbrew && return 0
+    print -u2 "$1: Homebrew not found. Install it with: DOTFILES_INSTALL_HOMEBREW=true ~/.dotfiles/scripts/install-packages.sh"
+    return 1
+}
+
 if is_macos; then
     # macOS specific
     alias showfiles="defaults write com.apple.finder AppleShowAllFiles -bool true && killall Finder"
@@ -202,6 +199,18 @@ elif is_linux; then
         alias pacinstall="sudo pacman -S"
         alias pacsearch="pacman -Ss"
     fi
+
+    # Homebrew on Linux, used alongside the distro package manager. Defined as
+    # functions (not aliases) so they work when brew was installed after this
+    # shell started and can explain a missing install instead of "not found".
+    brewup() {
+        _linuxbrew_require brewup || return 1
+        brew update && brew upgrade && brew cleanup && brew autoremove && brew doctor
+    }
+    brewinfo() {
+        _linuxbrew_require brewinfo || return 1
+        brew leaves | xargs brew desc --eval-all
+    }
     
     # Snap aliases
     if has_snap; then

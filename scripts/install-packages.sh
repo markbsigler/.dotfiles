@@ -4,14 +4,16 @@
 set -euo pipefail
 # Font helpers (kept here; could be split into fonts.sh and sourced)
 has_nerd_font() {
-    # Detect any Nerd Font, prefer checking for Agave
-    fc-list | grep -qi "Agave Nerd Font" && return 0
-    fc-list | grep -qi "Nerd Font" && return 0
-    return 1
+    # Detect any Nerd Font; capture output first to avoid a pipefail/SIGPIPE race
+    local fonts
+    fonts=$(fc-list 2>/dev/null || true)
+    grep -qi "Nerd Font" <<<"$fonts"
 }
 
 install_nerd_font_macos() {
-    if brew list --cask 2>/dev/null | grep -q '^font-agave-nerd-font$'; then
+    local casks
+    casks=$(brew list --cask 2>/dev/null || true)
+    if grep -q '^font-agave-nerd-font$' <<<"$casks"; then
         success "Nerd Font (Agave) is already installed."
         return 0
     fi
@@ -27,11 +29,38 @@ install_nerd_font_linux() {
     info "Installing Agave Nerd Font..."
     local version="3.1.1"
     local url="https://github.com/ryanoasis/nerd-fonts/releases/download/v${version}/Agave.zip"
-    mkdir -p "$HOME/.local/share/fonts"
-    wget -q -O /tmp/Agave.zip "$url"
-    unzip -oq /tmp/Agave.zip -d "$HOME/.local/share/fonts/AgaveNerdFont"
-    fc-cache -f >/dev/null 2>&1 || true
-    rm -f /tmp/Agave.zip
+    local staging font_dir
+    staging=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-fonts.XXXXXX")
+    font_dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/AgaveNerdFont"
+    if wget -q -O "$staging/Agave.zip" "$url" && unzip -oq "$staging/Agave.zip" '*.ttf' -d "$staging/fonts"; then
+        local fonts=("$staging/fonts/"*.ttf)
+        if [[ -f "${fonts[0]}" ]]; then
+            mkdir -p "$font_dir"
+            cp "${fonts[@]}" "$font_dir/"
+            fc-cache -f "$font_dir" >/dev/null 2>&1 || true
+        else
+            warning "Agave archive contained no TrueType fonts"
+        fi
+    else
+        warning "Agave Nerd Font download failed"
+    fi
+    rm -rf -- "$staging"
+}
+
+install_nerd_font_windows() {
+    warning "Please manually install a Nerd Font (e.g., Agave Nerd Font) from https://www.nerdfonts.com/font-downloads and set it in your terminal preferences."
+}
+
+# Print the path of an existing Homebrew-on-Linux brew executable
+linuxbrew_bin() {
+    local prefix
+    for prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            printf '%s\n' "$prefix/bin/brew"
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Colors for output
@@ -266,6 +295,8 @@ install_packages_ubuntu() {
         "ca-certificates"
         "gnupg"
         "lsb-release"
+        "procps"
+        "file"
     )
     
     # Development tools
@@ -318,9 +349,6 @@ install_packages_ubuntu() {
     install_nerd_font_linux
     
     success "Ubuntu package installation completed!"
-install_nerd_font_windows() {
-    warning "Please manually install a Nerd Font (e.g., Agave Nerd Font) from https://www.nerdfonts.com/font-downloads and set it in your terminal preferences."
-}
 }
 
 install_modern_tools_ubuntu() {
@@ -331,50 +359,29 @@ install_modern_tools_ubuntu() {
     
     # Install bat (better cat)
     if ! command_exists bat && ! command_exists batcat; then
-        if command_exists batcat; then
-            ln -sf "$(command -v batcat)" "$HOME/.local/bin/bat"
-        else
-            local bat_version="0.24.0"
-            local bat_url="https://github.com/sharkdp/bat/releases/download/v${bat_version}/bat_${bat_version}_amd64.deb"
-            wget -O /tmp/bat.deb "$bat_url"
-            sudo dpkg -i /tmp/bat.deb
-            rm /tmp/bat.deb
-        fi
+        sudo apt install -y bat
     fi
     
     # Install fd (better find)
     if ! command_exists fd && ! command_exists fdfind; then
-        local fd_version="8.7.1"
-        local fd_url="https://github.com/sharkdp/fd/releases/download/v${fd_version}/fd_${fd_version}_amd64.deb"
-        wget -O /tmp/fd.deb "$fd_url"
-        sudo dpkg -i /tmp/fd.deb
-        rm /tmp/fd.deb
-        # Create fd symlink if only fdfind exists
-    elif command_exists fdfind && ! command_exists fd; then
+        sudo apt install -y fd-find
+    fi
+    if command_exists fdfind && ! command_exists fd; then
         ln -sf "$(command -v fdfind)" "$HOME/.local/bin/fd"
     fi
     
     # Install ripgrep (better grep)
     if ! command_exists rg; then
-        local rg_version="13.0.0"
-        local rg_url="https://github.com/BurntSushi/ripgrep/releases/download/${rg_version}/ripgrep_${rg_version}_amd64.deb"
-        wget -O /tmp/ripgrep.deb "$rg_url"
-        sudo dpkg -i /tmp/ripgrep.deb
-        rm /tmp/ripgrep.deb
+        sudo apt install -y ripgrep
     fi
     
-    # Install eza (better ls) - from GitHub releases
+    # Install eza from configured apt repositories when available.
     if ! command_exists eza; then
-        local eza_version="0.18.2"
-        local arch
-        arch="$(detect_arch)"
-        [[ "$arch" == "amd64" ]] && arch="x86_64"
-        local eza_url="https://github.com/eza-community/eza/releases/download/v${eza_version}/eza_${arch}-unknown-linux-gnu.tar.gz"
-        wget -O /tmp/eza.tar.gz "$eza_url"
-        tar -xzf /tmp/eza.tar.gz -C /tmp
-        mv /tmp/eza "$HOME/.local/bin/"
-        chmod +x "$HOME/.local/bin/eza"
-        rm /tmp/eza.tar.gz
+        if apt-cache show eza >/dev/null 2>&1; then
+            sudo apt install -y eza
+        else
+            warning "eza is not available from the configured apt repositories"
+        fi
     fi
     
     # Install fzf (fuzzy finder)
@@ -443,6 +450,8 @@ install_packages_fedora() {
         "gcc"
         "gcc-c++"
         "make"
+        "procps-ng"
+        "file"
         "python3"
         "python3-pip"
         "nodejs"
@@ -474,9 +483,6 @@ install_packages_fedora() {
 install_packages_arch() {
     info "Installing Arch Linux packages..."
     
-    # Update package database
-    sudo pacman -Sy
-    
     # Core packages
     local packages=(
         "git"
@@ -486,6 +492,8 @@ install_packages_arch() {
         "neovim"
         "zsh"
         "base-devel"
+        "procps-ng"
+        "file"
         "python"
         "python-pip"
         "nodejs"
@@ -509,9 +517,50 @@ install_packages_arch() {
         "eza"
     )
     
-    sudo pacman -S --needed "${packages[@]}"
+    sudo pacman -Syu --needed "${packages[@]}"
     
     success "Arch Linux package installation completed!"
+}
+
+# Homebrew complements the distro package manager on Linux. An existing
+# installation is always activated; a new one is installed only when
+# DOTFILES_INSTALL_HOMEBREW=true.
+setup_homebrew_linux() {
+    local brew_bin installer
+
+    if command_exists brew; then
+        success "Homebrew is available: $(command -v brew)"
+        return 0
+    fi
+
+    if ! brew_bin=$(linuxbrew_bin); then
+        if [[ "${DOTFILES_INSTALL_HOMEBREW:-false}" != "true" ]]; then
+            info "Homebrew for Linux not installed (set DOTFILES_INSTALL_HOMEBREW=true to install it)"
+            return 0
+        fi
+        case "$(detect_arch)" in
+            amd64|arm64) ;;
+            *)
+                warning "Homebrew does not support architecture $(detect_arch); skipping"
+                return 0
+                ;;
+        esac
+
+        info "Installing Homebrew for Linux..."
+        installer=$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh) || {
+            error "Failed to download the Homebrew installer"
+            return 1
+        }
+        NONINTERACTIVE=1 /bin/bash -c "$installer"
+        brew_bin=$(linuxbrew_bin) || {
+            error "Homebrew installation did not provide a brew executable"
+            return 1
+        }
+    fi
+
+    # Make brew available to the rest of this script and its child processes
+    eval "$("$brew_bin" shellenv)"
+    success "Homebrew is available: $brew_bin"
 }
 
 # Version manager installation
@@ -627,6 +676,7 @@ main() {
                     install_packages_ubuntu
                     ;;
             esac
+            setup_homebrew_linux
             ;;
         windows)
             install_nerd_font_windows
@@ -674,6 +724,13 @@ INSTALLED PACKAGES:
     Languages:      Python, Node.js, Go, Rust, Ruby, Java
     Version Mgrs:   nvm, pyenv, rbenv, rustup
     Optional:       Docker, tmux, screen
+
+ENVIRONMENT:
+    DOTFILES_INSTALL_OPTIONALS=true  Install optional packages (macOS)
+    DOTFILES_INSTALL_DOCKER=true     Install Docker (Ubuntu)
+    DOTFILES_INSTALL_HOMEBREW=true   Install Homebrew on Linux, next to the
+                                     distro package manager (apt, dnf, pacman).
+                                     An existing Homebrew is always activated.
 
 EOF
 }

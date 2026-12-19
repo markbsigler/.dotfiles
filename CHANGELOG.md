@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Homebrew on Linux (including Ubuntu) alongside apt/dnf/pacman
+  - Existing Linuxbrew installs are activated in non-login shells, and
+    `scripts/install-packages.sh` installs Homebrew when
+    `DOTFILES_INSTALL_HOMEBREW=true`
+  - `pkg_install`/`pkg_search`/`pkg_update`/`pkg_cleanup` can target Homebrew via
+    `DOTFILES_PKG_MANAGER=brew` (default order: distro manager, then Homebrew)
+  - `scripts/update-all.sh` upgrades Homebrew on Linux, and `brewup`/`brewinfo`
+    are Linux shell functions that activate Homebrew on demand
+
+### Fixed
+- `pkg_*` helpers no longer call undefined `info`/`error`/`warning` functions
+
 ### Planned
 - GitHub Actions CI/CD pipeline
 - Environment profile switcher (work/personal)

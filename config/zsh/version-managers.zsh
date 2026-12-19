@@ -39,7 +39,10 @@ else
 fi
 
 # Homebrew/system locations take precedence if present
-if [[ -z "${NVM_SCRIPT:-}" && -s "/opt/homebrew/opt/nvm/nvm.sh" ]]; then
+if [[ -z "${NVM_SCRIPT:-}" && -n "${HOMEBREW_PREFIX:-}" && -s "$HOMEBREW_PREFIX/opt/nvm/nvm.sh" ]]; then
+    NVM_SCRIPT="$HOMEBREW_PREFIX/opt/nvm/nvm.sh"
+    NVM_COMPLETION="$HOMEBREW_PREFIX/opt/nvm/etc/bash_completion.d/nvm"
+elif [[ -z "${NVM_SCRIPT:-}" && -s "/opt/homebrew/opt/nvm/nvm.sh" ]]; then
     NVM_SCRIPT="/opt/homebrew/opt/nvm/nvm.sh"
     NVM_COMPLETION="/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"
 elif [[ -z "${NVM_SCRIPT:-}" && -s "/usr/local/opt/nvm/nvm.sh" ]]; then

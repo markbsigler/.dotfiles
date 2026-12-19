@@ -41,6 +41,24 @@ has_pacman() { command -v pacman &> /dev/null; }
 has_snap() { command -v snap &> /dev/null; }
 has_flatpak() { command -v flatpak &> /dev/null; }
 
+# Homebrew on Linux (Linuxbrew) is activated by .zprofile for login shells only;
+# most Linux terminals start non-login shells, so activate it here as well.
+# Returns non-zero when no Homebrew installation can be found.
+activate_linuxbrew() {
+    has_brew && return 0
+    local prefix
+    for prefix in /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            eval "$("$prefix/bin/brew" shellenv)"
+            return 0
+        fi
+    done
+    return 1
+}
+if is_linux; then
+    activate_linuxbrew || true
+fi
+
 # Debug function to show detected environment
 show_env() {
     echo "Detected Environment:"

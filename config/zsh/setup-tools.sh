@@ -30,14 +30,26 @@ log_error() {
     echo -e "${RED}❌ $1${NC}"
 }
 
-# Check if running on macOS
-if [[ "$OSTYPE" != "darwin"* ]]; then
-    log_warning "This setup script is optimized for macOS. Some features may not work on other systems."
+# Homebrew is supported on macOS and Linux
+if [[ "$OSTYPE" != "darwin"* && "$OSTYPE" != "linux"* ]]; then
+    log_warning "This setup script targets macOS and Linux. Some features may not work on other systems."
 fi
 
 # Function to check if command exists
 command_exists() {
     command -v "$1" >/dev/null 2>&1
+}
+
+# Put an installed Homebrew on PATH for this script (macOS and Linux locations)
+activate_brew() {
+    local prefix
+    for prefix in /opt/homebrew /usr/local /home/linuxbrew/.linuxbrew "$HOME/.linuxbrew"; do
+        if [[ -x "$prefix/bin/brew" ]]; then
+            eval "$("$prefix/bin/brew" shellenv)"
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Create necessary directories
@@ -52,8 +64,13 @@ log_success "Directories created"
 
 # Install Homebrew if not present
 if ! command_exists brew; then
+    activate_brew || true
+fi
+
+if ! command_exists brew; then
     log_info "Installing Homebrew..."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    activate_brew || { log_error "Homebrew was installed but brew was not found"; exit 1; }
     log_success "Homebrew installed"
 else
     log_success "Homebrew already installed"
@@ -194,23 +211,27 @@ if command_exists npm; then
     log_success "Node.js environment configured"
 fi
 
-# Install fonts for better terminal experience
-log_info "Installing fonts..."
-fonts=(
-    "font-fira-code-nerd-font"
-    "font-hack-nerd-font"
-    "font-meslo-lg-nerd-font"
-)
+# Install fonts for better terminal experience (Homebrew casks exist only on macOS)
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    log_info "Installing fonts..."
+    fonts=(
+        "font-fira-code-nerd-font"
+        "font-hack-nerd-font"
+        "font-meslo-lg-nerd-font"
+    )
 
-for font in "${fonts[@]}"; do
-    if ! brew list --cask "$font" >/dev/null 2>&1; then
-        log_info "Installing $font..."
-        brew install --cask "$font"
-        log_success "$font installed"
-    else
-        log_success "$font already installed"
-    fi
-done
+    for font in "${fonts[@]}"; do
+        if ! brew list --cask "$font" >/dev/null 2>&1; then
+            log_info "Installing $font..."
+            brew install --cask "$font"
+            log_success "$font installed"
+        else
+            log_success "$font already installed"
+        fi
+    done
+else
+    log_info "Skipping Homebrew fonts (casks are macOS-only); run 'make fonts' to install a Nerd Font"
+fi
 
 # Create a sample local configuration
 if [[ ! -f "$ZDOTDIR/local.zsh" ]]; then
