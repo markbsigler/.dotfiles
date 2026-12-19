@@ -1,0 +1,21 @@
+scripts/update-all.sh
+  s_509e355ed6ddf8::t_ea30901c08d40d 443-445
+scripts/install-packages.sh
+  s_509e355ed6ddf8::t_59020c058de899 7-10,14-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be2e3e21fbeb68252150dcb00a8fec8421bbfb45",
+  "prompts": {},
+  "sessions": {
+    "s_509e355ed6ddf8": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e9c8f162-f95f-4df9-891c-5fe0008703dd",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Mark B. Sigler <markbsigler@gmail.com>"
+    }
+  }
+}
