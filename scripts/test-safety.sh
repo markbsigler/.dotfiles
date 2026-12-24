@@ -680,6 +680,46 @@ STUB
     fi
 }
 
+test_skillup() {
+    local scenario="$1" platform="$2" command_name calls="$CASE_DIR/skillshare-calls"
+    cp "$REPO_DIR/config/zsh/os-detection.zsh" "$REPO_DIR/config/zsh/aliases.zsh" "$FIXTURE_REPO/config/zsh/"
+    for command_name in grep cut tr; do
+        ln -s "$(command -v "$command_name")" "$STUB_BIN/$command_name"
+    done
+    if [[ "$scenario" != missing ]]; then
+        cat > "$STUB_BIN/skillshare" <<STUB
+#!/bin/sh
+printf '%s\n' "\$*" >> "$calls"
+if [ "\$1" = update ] && [ "$scenario" = failure ]; then exit 7; fi
+exit 0
+STUB
+        chmod +x "$STUB_BIN/skillshare"
+    fi
+    assert_unchanged "$FIXTURE" run_zsh -c '
+        TEST_PLATFORM="$4"
+        uname() { if [[ "$1" == -s ]]; then print -r -- "$TEST_PLATFORM"; else print -r -- x86_64; fi; }
+        alias skillup="echo stale alias"
+        source "$1"
+        source "$2"
+        if [[ "$3" == missing ]]; then
+            [[ "$(whence -w skillup)" == "skillup: none" ]]
+        else
+            [[ "$(whence -w skillup)" == "skillup: function" ]]
+            expected=0
+            [[ "$3" == failure ]] && expected=7
+            result=0
+            skillup || result=$?
+            [[ "$result" -eq "$expected" ]]
+        fi
+    ' safety-skillup "$FIXTURE_REPO/config/zsh/os-detection.zsh" "$FIXTURE_REPO/config/zsh/aliases.zsh" "$scenario" "$platform"
+    if [[ "$scenario" == missing ]]; then
+        [[ ! -e "$calls" ]] || fail 'skillup is defined although skillshare is not installed'
+    else
+        [[ "$(<"$calls")" == $'upgrade\nupdate --all --discover --prune\nsync\ndoctor' ]] \
+            || fail "skillup ran unexpected skillshare steps: $(<"$calls")"
+    fi
+}
+
 test_plugin_updates() {
     local scenario="$1"
     mkdir -p "$HOME/.local/share/zsh/plugins/fixture plugin/.git"
@@ -1350,6 +1390,13 @@ done
 for scenario in present missing later; do
     run_case "brewup function: Homebrew $scenario" test_brew_functions "$scenario"
 done
+while IFS='|' read -r scenario platform; do
+    run_case "skillup function: $scenario on $platform" test_skillup "$scenario" "$platform"
+done <<'SKILLUP_CASES'
+present|Darwin
+failure|Linux
+missing|Linux
+SKILLUP_CASES
 for scenario in updater-dry updater-failure updater-vim-failure updater-vms-failure updater-repo-failure make-success make-failure; do
     run_case "plugin maintenance: $scenario with isolated commands" test_plugin_updates "$scenario"
 done

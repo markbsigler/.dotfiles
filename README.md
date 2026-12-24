@@ -243,6 +243,19 @@ paths, hidden files and symlinks. They do not dereference links, capture the
 checkout contents, or include credentials. Keep a separate repository backup.
 `make clean` lists log candidates; it does not delete backups or logs.
 
+### Shell Update Helpers
+
+- `brewup` (macOS, and Linux with Homebrew) updates Homebrew packages.
+- `skillup`, defined only where [skillshare](https://skillshare.runkids.cc)
+  is installed, runs `skillshare upgrade && skillshare update --all --discover --prune`,
+  then `skillshare sync` and `skillshare doctor`. It is a live operation: it
+  upgrades the CLI, pulls skills from their sources and installs newly
+  discovered skills after the security audit. `sync` and `doctor` still run when
+  `update` fails (for example, it skips repositories with local changes), and the
+  exit status is non-zero if any step failed. `doctor` reports problems but
+  exits 0. The function exists only if `skillshare` is on `PATH` when the shell
+  starts.
+
 ## 🔍 Environment Detection
 
 ```bash

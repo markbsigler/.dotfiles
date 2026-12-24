@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `DOTFILES_PKG_MANAGER=brew` (default order: distro manager, then Homebrew)
   - `scripts/update-all.sh` upgrades Homebrew on Linux, and `brewup`/`brewinfo`
     are Linux shell functions that activate Homebrew on demand
+- `skillup` shell function, defined where `skillshare` is installed: upgrades the
+  CLI, updates skills (`--all --discover --prune`), then runs `sync` and `doctor`
 
 ### Fixed
 - `pkg_*` helpers no longer call undefined `info`/`error`/`warning` functions
