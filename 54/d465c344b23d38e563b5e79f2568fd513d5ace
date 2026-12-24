@@ -1,0 +1,25 @@
+docs/agents/issue-tracker.md
+  s_509e355ed6ddf8::t_2e77e3b4286790 1-50
+docs/agents/triage-labels.md
+  s_509e355ed6ddf8::t_3790ff6f2530d2 1-15
+docs/agents/domain.md
+  s_509e355ed6ddf8::t_80917d2745b932 1-38
+AGENTS.md
+  s_509e355ed6ddf8::t_e0b2e404bfe9de 70-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54d465c344b23d38e563b5e79f2568fd513d5ace",
+  "prompts": {},
+  "sessions": {
+    "s_509e355ed6ddf8": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e9c8f162-f95f-4df9-891c-5fe0008703dd",
+        "model": "unknown"
+      },
+      "human_author": "Mark B. Sigler <markbsigler@gmail.com>"
+    }
+  }
+}
