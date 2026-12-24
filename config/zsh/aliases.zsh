@@ -313,3 +313,19 @@ if command -v atuin &> /dev/null; then
     alias astats="atuin stats --count 20"  # Most used commands
     alias async="atuin sync"               # Sync history
 fi
+
+# skillshare: like brewup, one command to upgrade the CLI, update installed
+# skills, then sync every target and run diagnostics. Defined only where
+# skillshare is installed. sync and doctor run even if an earlier step fails
+# (for example, update skips repositories with local changes); the exit status
+# is non-zero when any step failed.
+unalias skillup 2>/dev/null
+if command -v skillshare &> /dev/null; then
+    skillup() {
+        local rc=0
+        skillshare upgrade && skillshare update --all --discover --prune || rc=$?
+        skillshare sync || rc=$?
+        skillshare doctor || rc=$?
+        return $rc
+    }
+fi
