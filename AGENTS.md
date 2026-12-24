@@ -67,3 +67,17 @@ checkout-relative; installation is a separate explicit action.
 
 Use Conventional Commits when a commit is requested; do not stage, commit, push
 or alter host security policy without specific authorization.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues for `markbsigler/.dotfiles` via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
