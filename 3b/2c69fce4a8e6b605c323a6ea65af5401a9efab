@@ -1,0 +1,26 @@
+README.md
+  s_509e355ed6ddf8::t_3cdb35256334e1 249
+  s_509e355ed6ddf8::t_bf04ed914c6469 246-248,250-258
+CHANGELOG.md
+  s_509e355ed6ddf8::t_7ab084851619d7 19-20
+scripts/test-safety.sh
+  s_509e355ed6ddf8::t_00ad3b440b13c3 683-722,1393-1399
+config/zsh/aliases.zsh
+  s_509e355ed6ddf8::t_3adf084f7bb642 316-331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3b2c69fce4a8e6b605c323a6ea65af5401a9efab",
+  "prompts": {},
+  "sessions": {
+    "s_509e355ed6ddf8": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e9c8f162-f95f-4df9-891c-5fe0008703dd",
+        "model": "unknown"
+      },
+      "human_author": "Mark B. Sigler <markbsigler@gmail.com>"
+    }
+  }
+}
