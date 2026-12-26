@@ -8,7 +8,7 @@
     "command": "/bin/sh",
     "args": [
       "-c",
-      "exec npx -y @modelcontextprotocol/server-filesystem@2026.8.31 \"$HOME/Code\""
+      "exec npx -y @modelcontextprotocol/server-filesystem@2.5.0 \"$HOME/Code\""
     ],
     "env": {}
   },
@@ -21,7 +21,7 @@
     "command": "npx",
     "args": [
       "-y",
-      "@modelcontextprotocol/server-memory@2026.8.31"
+      "@modelcontextprotocol/server-memory@2.2.4"
     ],
     "env": {}
   },
@@ -34,7 +34,7 @@
     "command": "npx",
     "args": [
       "-y",
-      "@modelcontextprotocol/server-sequential-thinking@2026.8.31"
+      "@modelcontextprotocol/server-sequential-thinking@2.2.2"
     ],
     "env": {}
   },
@@ -47,7 +47,7 @@
     "command": "npx",
     "args": [
       "-y",
-      "@upstash/context7-mcp@4.1.1"
+      "@upstash/context7-mcp@4.9.15"
     ],
     "env": {}
   },
@@ -60,8 +60,8 @@
     "command": "uvx",
     "args": [
       "--with",
-      "mcp==1.30.0",
-      "mcp-server-git==2026.8.18"
+      "mcp==2.4.0",
+      "mcp-server-git==2026.12.18"
     ],
     "env": {}
   },
@@ -104,7 +104,7 @@
     "command": "npx",
     "args": [
       "-y",
-      "mcp-remote@0.14.2",
+      "mcp-remote@0.19.0",
       "https://bmc.aha.io/api/v1/mcp"
     ],
     "env": {}
@@ -117,7 +117,9 @@
     "enabled": null,
     "command": "uvx",
     "args": [
-      "markitdown-mcp==0.0.1a7"
+      "--python",
+      "3.14",
+      "markitdown-mcp==0.0.1a9"
     ],
     "env": {}
   },
@@ -130,8 +132,8 @@
     "command": "uvx",
     "args": [
       "--with",
-      "mcp==1.30.0",
-      "mcp-server-fetch==2026.8.18"
+      "mcp==2.4.0",
+      "mcp-server-fetch==2026.12.18"
     ],
     "env": {}
   }

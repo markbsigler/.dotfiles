@@ -45,4 +45,4 @@ fi
 # Execute mcp-atlassian (Server/Data Center uses env vars, not CLI args)
 export READ_ONLY_MODE="${READ_ONLY_MODE:-true}"
 export ENABLED_TOOLS="${ENABLED_TOOLS:-jira_search,jira_get_issue}"
-exec uvx --with 'mcp==1.30.0' mcp-atlassian==0.23.1
+exec uvx --with 'mcp==1.30.0' mcp-atlassian==0.24.10

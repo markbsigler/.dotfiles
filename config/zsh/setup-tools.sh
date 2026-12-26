@@ -110,7 +110,7 @@ done
 # Development tools
 dev_tools=(
     "node"
-    "python@3.11"
+    "python@3.15"
     "go"
     "rust"
     "docker"

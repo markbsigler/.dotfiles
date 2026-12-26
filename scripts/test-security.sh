@@ -424,7 +424,7 @@ test_launcher() {
         return
     fi
     jq -e --arg jira "$JIRA_VALUE" '
-        .args == ["--with", "mcp==1.30.0", "mcp-atlassian==0.23.1"]
+        .args == ["--with", "mcp==1.30.0", "mcp-atlassian==0.24.10"]
         and .env.JIRA_URL == "https://jira.example.invalid"
         and .env.JIRA_PERSONAL_TOKEN == $jira
         and .env.READ_ONLY_MODE == "true"

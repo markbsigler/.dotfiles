@@ -27,7 +27,7 @@ install_nerd_font_linux() {
         return 0
     fi
     info "Installing Agave Nerd Font..."
-    local version="3.1.1"
+    local version="3.5.1"
     local url="https://github.com/ryanoasis/nerd-fonts/releases/download/v${version}/Agave.zip"
     local staging font_dir
     staging=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-fonts.XXXXXX")
@@ -154,6 +154,24 @@ install_if_missing() {
     fi
 }
 
+# Install a Homebrew cask unless it is already installed
+install_cask_if_missing() {
+    local cask="$1" casks output
+    casks=$(brew list --cask 2>/dev/null || true)
+    if grep -qx "$cask" <<<"$casks"; then
+        info "$cask cask is already installed"
+        return 0
+    fi
+
+    info "Installing $cask cask..."
+    if output=$(brew install --cask "$cask" 2>&1); then
+        success "$cask cask installed"
+    else
+        error "Failed to install $cask cask. Output: $output"
+        return 1
+    fi
+}
+
 # Package installation functions
 install_packages_macos() {
     info "Installing macOS packages..."
@@ -224,11 +242,10 @@ install_packages_macos() {
     # Development languages and tools
     local lang_packages=(
         "node"
-        "python@3.11"
+        "python@3.15"
         "go"
         "rust"
         "ruby"
-        "temurin17"
     )
     
     # Optional packages
@@ -261,6 +278,9 @@ install_packages_macos() {
     for package in "${lang_packages[@]}"; do
         install_if_missing "$package" "brew install $package"
     done
+
+    # Java follows the newest LTS line (next: 29, Sept 2027); update when it ships
+    install_cask_if_missing temurin@25
 
     # Install Nerd Font
     install_nerd_font_macos
@@ -308,7 +328,7 @@ install_packages_ubuntu() {
         "npm"
         "ruby"
         "ruby-dev"
-        "openjdk-17-jdk"
+        "default-jdk"
         "golang-go"
         "shellcheck"
     )
@@ -458,7 +478,7 @@ install_packages_fedora() {
         "npm"
         "ruby"
         "ruby-devel"
-        "java-17-openjdk-devel"
+        "java-25-openjdk-devel"
         "golang"
         "tree"
         "htop"
@@ -499,7 +519,7 @@ install_packages_arch() {
         "nodejs"
         "npm"
         "ruby"
-        "jdk17-openjdk"
+        "jdk25-openjdk"
         "go"
         "tree"
         "htop"
@@ -570,18 +590,23 @@ install_version_managers() {
     # Install NVM (Node Version Manager)
     if [[ ! -d "$HOME/.nvm" ]]; then
         info "Installing NVM..."
-        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | bash
     fi
     
     # Install pyenv (Python Version Manager)
     if ! command_exists pyenv; then
-        if [[ -d "$HOME/.pyenv" ]]; then
+        if [[ "$(detect_os)" == "macos" ]]; then
+            info "Installing pyenv..."
+            brew install pyenv
+        elif [[ -d "$HOME/.pyenv/.git" ]]; then
             warning "pyenv directory already exists, updating..."
-            cd "$HOME/.pyenv" && git pull
+            git -C "$HOME/.pyenv" pull
             # Add pyenv to PATH for current session if not already there
             if [[ ":$PATH:" != *":$HOME/.pyenv/bin:"* ]]; then
                 export PATH="$HOME/.pyenv/bin:$PATH"
             fi
+        elif [[ -d "$HOME/.pyenv" ]]; then
+            warning "$HOME/.pyenv exists but is not a git checkout; skipping pyenv install"
         else
             info "Installing pyenv..."
             curl https://pyenv.run | bash
