@@ -21,6 +21,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `pkg_*` helpers no longer call undefined `info`/`error`/`warning` functions
+- macOS install no longer aborts on the removed `temurin17` formula; it now
+  installs the `temurin@25` cask through a new `install_cask_if_missing` helper
+- pyenv setup no longer fails on a `~/.pyenv` that is not a git checkout:
+  macOS installs it with Homebrew, and Linux only pulls an existing checkout
+
+### Changed
+- Tools moved to current LTS or stable releases (versions checked 2026-12-26)
+  - Java: JDK 25 LTS (`temurin@25`, `java-25-openjdk-devel`, `jdk25-openjdk`;
+    Ubuntu/Debian keep `default-jdk`); the next LTS is 29 in September 2027
+  - Python 3.11 → 3.15 (Python has no LTS; this is the latest stable line);
+    Homebrew's `node` currently tracks Node 26 LTS
+  - nvm v0.39.0 → v0.42.0, Nerd Fonts v3.1.1 → v3.5.1, `pre-commit-hooks`
+    v4.5.0 → v6.0.0, `shellcheck-py` v0.9.0.6 → v0.12.0.1
+- MCP server pins moved to the newest stable release that is at least 7 days
+  old, each smoke-tested in an isolated HOME with no credentials
+  - `server-filesystem` 2.5.0, `server-memory` 2.2.4,
+    `server-sequential-thinking` 2.2.2 (the 2.x line declares Node >= 24;
+    the default nvm Node 22 still initialized and listed tools), `context7-mcp`
+    4.9.15, `mcp-remote` 0.19.0, `mcp-atlassian` 0.24.10 (still `mcp==1.30.0`)
+  - `mcp-server-git` and `mcp-server-fetch` 2026.12.18 now use `mcp==2.4.0`
+  - `filesystem` gained `append_file`, `copy_file`, `delete_directory` and
+    `delete_file`; `git` gained `git_diff_summary`, `git_merge` and `git_remote`
+  - `markitdown-mcp` 0.0.1a9 (alpha; no stable release exists) runs on
+    Python 3.14, because its `onnxruntime` dependency has no Python 3.15 wheels
+  - `apple-mcp` stays at 0.2.7, the latest 0.2.x release
 
 ### Planned
 - GitHub Actions CI/CD pipeline

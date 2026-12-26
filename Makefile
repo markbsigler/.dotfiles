@@ -314,7 +314,7 @@ fonts:
 		command -v curl >/dev/null; command -v unzip >/dev/null; \
 		umask 077; temporary=$$(mktemp -d "$${TMPDIR:-/tmp}/dotfiles-fonts.XXXXXX"); \
 		trap 'rm -rf "$$temporary"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; \
-		curl -fL --retry 2 -o "$$temporary/Agave.zip" https://github.com/ryanoasis/nerd-fonts/releases/download/v3.1.1/Agave.zip; \
+		curl -fL --retry 2 -o "$$temporary/Agave.zip" https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Agave.zip; \
 		unzip -oq "$$temporary/Agave.zip" '*.ttf' -d "$$temporary/fonts"; \
 		set -- "$$temporary/fonts/"*.ttf; [ -f "$$1" ]; \
 		mkdir -p "$$destination"; cp "$$@" "$$destination/"; \

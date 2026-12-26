@@ -97,14 +97,15 @@ and make live host changes; they are not covered by this target's safeguards.
 | Core | git, zsh, vim, neovim, curl, wget | git, zsh, vim, neovim, curl, wget | git, zsh, vim, neovim, curl, wget | git, zsh, vim, neovim, curl, wget |
 | Modern CLI | bat, eza, fd, fzf, ripgrep, jq, tree, htop, ncdu, tldr | bat, fd/fdfind, fzf, ripgrep, jq, tree, htop, ncdu, tldr; eza if available | bat, eza, fd-find, fzf, ripgrep, jq, tree, htop, ncdu, tldr | bat, eza, fd, fzf, ripgrep, jq, tree, htop, ncdu, tldr |
 | Dev Tools | shellcheck, gh, httpie | shellcheck, gh, httpie | shellcheck, gh, httpie | shellcheck, github-cli (gh), httpie |
-| Languages | node, python@3.11, go, rust, ruby, temurin17 | nodejs, npm, python3, python3-pip, golang-go, rustup-init/rust, ruby, openjdk-17-jdk | nodejs, npm, python3, python3-pip, golang, rustup, ruby, java-17-openjdk-devel | nodejs, npm, python, python-pip, go, rustup, ruby, jdk17-openjdk |
+| Languages | node, python@3.15, go, rust, ruby, temurin@25 (cask) | nodejs, npm, python3, python3-pip, golang-go, rustup-init/rust, ruby, default-jdk | nodejs, npm, python3, python3-pip, golang, rustup, ruby, java-25-openjdk-devel | nodejs, npm, python, python-pip, go, rustup, ruby, jdk25-openjdk |
 | Optional | docker, tmux, screen | docker.io, tmux, screen | moby-engine/docker, tmux, screen | docker, tmux, screen |
 
 Notes:
 - Ubuntu/Debian: `bat` may be `batcat`; `fd` may be `fdfind` (a symlink is created to `fd`).
 - Ubuntu/Debian: `eza` is installed only when available from configured APT repositories.
 - Fedora: `fd-find` is the package name for `fd`.
-- Package selections target Java 17. Availability depends on the OS and package repositories.
+- Java follows the newest LTS line (JDK 25; the next LTS is 29 in September 2027). macOS installs the `temurin@25` cask, Fedora/RHEL and Arch install their JDK 25 packages, and Ubuntu/Debian use `default-jdk`, whose version depends on the release. Availability depends on the OS and package repositories.
+- Python has no LTS line, so the installer tracks the latest stable release (3.15). Homebrew's `node` formula currently tracks Node 26 LTS; the nvm-managed Node is chosen separately (`nvm install --lts`).
 
 ### Install verification (quick checks)
 
