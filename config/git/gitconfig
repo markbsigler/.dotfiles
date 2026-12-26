@@ -27,7 +27,7 @@
 	defaultBranch = main
 
 [pull]
-	rebase = false
+	rebase = true
 
 [push]
 	# Push current branch to upstream
@@ -56,8 +56,6 @@
 	tool = vimdiff
 	# Show common ancestor in merge conflicts
 	conflictStyle = diff3
-	# Disable fast-forward for merge commits
-	ff = false
 
 [rebase]
 	# Automatically stash before rebase

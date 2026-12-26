@@ -189,7 +189,7 @@ fi
 # Configure Git with better defaults
 log_info "Configuring Git with better defaults..."
 git config --global init.defaultBranch main
-git config --global pull.rebase false
+git config --global pull.rebase true
 git config --global core.autocrlf input
 git config --global core.editor "vim"
 git config --global diff.tool "vimdiff"
