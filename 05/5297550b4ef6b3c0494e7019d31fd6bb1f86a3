@@ -1,0 +1,38 @@
+scripts/install-packages.sh
+  s_509e355ed6ddf8::t_539c4763a894e9 30,245,282-283,481,522,593
+  s_509e355ed6ddf8::t_c9822da774aa7d 598-601,603,608-609
+  s_509e355ed6ddf8::t_8f5386ecdab46c 157-174,331
+  s_509e355ed6ddf8::t_b91189bc92a5af 284
+README.md
+  s_509e355ed6ddf8::t_b4cf210bdb1d59 100,107-108
+config/zsh/setup-tools.sh
+  s_509e355ed6ddf8::t_539c4763a894e9 113
+Makefile
+  s_509e355ed6ddf8::t_539c4763a894e9 317
+CHANGELOG.md
+  s_509e355ed6ddf8::t_b736dd9ff3dafd 24-48
+scripts/test-security.sh
+  s_509e355ed6ddf8::t_4f9d6d3f34a17c 427
+.pre-commit-config.yaml
+  s_509e355ed6ddf8::t_9596d5e86d1865 8,31
+scripts/mcpm-atlassian-secure.sh
+  s_509e355ed6ddf8::t_480fd43be4ee85 48
+config/mcpm/servers.json
+  s_509e355ed6ddf8::t_4f9d6d3f34a17c 11,24,37,50,63-64,107,120-122,135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "055297550b4ef6b3c0494e7019d31fd6bb1f86a3",
+  "prompts": {},
+  "sessions": {
+    "s_509e355ed6ddf8": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e9c8f162-f95f-4df9-891c-5fe0008703dd",
+        "model": "unknown"
+      },
+      "human_author": "Mark B. Sigler <markbsigler@gmail.com>"
+    }
+  }
+}
